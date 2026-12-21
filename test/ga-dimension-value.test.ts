@@ -3,6 +3,7 @@ import {
   GA_USER_PROPERTY_VALUE_MAX,
   capGaDimensionValue,
   experimentLabels,
+  gaVariantLabel,
 } from "../src/index";
 
 describe("GA4 experiment label list", () => {
@@ -34,5 +35,23 @@ describe("GA4 experiment label list", () => {
 
   it("keeps a short list unchanged", () => {
     expect(capGaDimensionValue(["EXP-12-1", "EXP-15-2"])).toBe("EXP-12-1,EXP-15-2");
+  });
+
+  it("uses ROLL labels for rolling_out experiments and EXP labels for running tests", () => {
+    const mixed = [
+      { id: "running", sequence_number: 12, status: "running" },
+      { id: "rollout", sequence_number: 32, status: "rolling_out" },
+    ];
+    const assignments = new Map<string, { index: number }>([
+      ["running", { index: 1 }],
+      ["rollout", { index: 2 }],
+    ]);
+    expect(experimentLabels(assignments, mixed)).toEqual(["EXP-12-1", "ROLL-32-2"]);
+  });
+
+  it("does not treat ROLL-32-1 as EXP-32-1", () => {
+    expect(gaVariantLabel(32, 1, "rolling_out")).toBe("ROLL-32-1");
+    expect(gaVariantLabel(32, 1, "running")).toBe("EXP-32-1");
+    expect("ROLL-32-1".includes("EXP-32-1")).toBe(false);
   });
 });

@@ -132,15 +132,25 @@ function readCallRailSid(): string | undefined {
 /** GA4 user-property values are capped at 36 characters. */
 export const GA_USER_PROPERTY_VALUE_MAX = 36;
 
+/** Live tests use EXP-*; an active winner rollout uses ROLL-* so GA4 can tell them apart. */
+export function gaVariantLabel(
+  sequenceNumber: number,
+  index: number,
+  status?: string | null,
+): string {
+  const prefix = status === 'rolling_out' ? 'ROLL' : 'EXP';
+  return `${prefix}-${sequenceNumber}-${index}`;
+}
+
 export function experimentLabels(
   assignments: Iterable<[string, { index?: number | null }]>,
-  experiments: ReadonlyArray<{ id: string; sequence_number?: number | null }>,
+  experiments: ReadonlyArray<{ id: string; sequence_number?: number | null; status?: string | null }>,
 ): string[] {
   const labels: string[] = [];
   for (const [eid, v] of assignments) {
     const e = experiments.find(x => x.id === eid);
     if (e && e.sequence_number != null && v.index != null) {
-      labels.push(`EXP-${e.sequence_number}-${v.index}`);
+      labels.push(gaVariantLabel(e.sequence_number, v.index, e.status));
     }
   }
   return labels;
@@ -173,7 +183,7 @@ function pushGaImpression(
   try {
     ensureDataLayer();
     const listed = capGaDimensionValue(experimentLabels(assignments, experiments));
-    const fallback = e.sequence_number && v.index != null ? `EXP-${e.sequence_number}-${v.index}` : v.name;
+    const fallback = e.sequence_number && v.index != null ? gaVariantLabel(e.sequence_number, v.index, e.status) : v.name;
     const gaLabel = listed || fallback;
     const dlEvent: Record<string, unknown> = {
       event: 'experience_impression',

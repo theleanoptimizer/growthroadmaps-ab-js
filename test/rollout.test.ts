@@ -17,10 +17,12 @@ function makeRollingOutExp(): ExperimentConfig {
     mode: 'client',
     traffic_percentage: 100,
     rollout_variant_id: 'exp-rollout-1-winner',
+    sequence_number: 32,
     variants: [
-      { id: 'exp-rollout-1-ctrl', name: 'Control', weight: 50, is_control: true, css: '.ctrl{color:red}' },
-      { id: 'exp-rollout-1-winner', name: 'Winner', weight: 50, css: '.winner{color:green}' },
+      { id: 'exp-rollout-1-ctrl', name: 'Control', weight: 50, is_control: true, index: 1, css: '.ctrl{color:red}' },
+      { id: 'exp-rollout-1-winner', name: 'Winner', weight: 50, index: 2, css: '.winner{color:green}' },
     ],
+    ga: { measurement_id: 'G-TEST', dimension_name: 'ab_variant' },
   };
 }
 
@@ -35,6 +37,8 @@ describe('rollout overrides stale localStorage assignment', () => {
     document.head.querySelectorAll('style[data-ab-css], link[data-ab-ext-css]').forEach(el => el.remove());
     delete (window as any).__gr_loader_ran;
     delete (window as any).__gr_loader_cfg;
+    (window as any).dataLayer = [];
+    document.cookie = '_ab_exp=;path=/;max-age=0';
     history.replaceState({}, '', '/');
 
     // Visitor was bucketed into control while the test was running.
@@ -85,6 +89,13 @@ describe('rollout overrides stale localStorage assignment', () => {
     expect(sdk.getVariant('Rollout Experiment', 'Control')).toBe('Winner');
     expect(document.querySelector('style[data-ab-css="exp-rollout-1-winner"]')).not.toBeNull();
     expect(document.querySelector('style[data-ab-css="exp-rollout-1-ctrl"]')).toBeNull();
+
+    const impressions = ((window as any).dataLayer || []).filter(
+      (entry: Record<string, unknown>) => entry?.event === 'experience_impression',
+    );
+    expect(impressions.length).toBeGreaterThan(0);
+    expect(impressions[0].ab_variant).toBe('ROLL-32-2');
+    expect(document.cookie).toContain('_ab_exp=ROLL-32-2');
   });
 
   it('bootstrap then init both apply the rollout winner', async () => {
