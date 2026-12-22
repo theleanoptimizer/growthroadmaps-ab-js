@@ -230,7 +230,7 @@ export function applyPanelVariant(exp: PanelExperiment, variantId: string): void
         if (v.js) {
           try {
             const sc = document.createElement('script');
-            sc.textContent = '(function(){try{' + v.js + '}catch(e){console.error("[GR Preview]",e)}})();';
+            sc.textContent = '(function(){try{' + v.js + '\n}catch(e){console.error("[GR Preview]",e)}})();';
             document.head.appendChild(sc);
           } catch {}
         }
@@ -238,7 +238,7 @@ export function applyPanelVariant(exp: PanelExperiment, variantId: string): void
     } else if (v.js) {
       try {
         const sc = document.createElement('script');
-        sc.textContent = '(function(){try{' + v.js + '}catch(e){console.error("[GR Preview]",e)}})();';
+        sc.textContent = '(function(){try{' + v.js + '\n}catch(e){console.error("[GR Preview]",e)}})();';
         document.head.appendChild(sc);
       } catch {}
     }

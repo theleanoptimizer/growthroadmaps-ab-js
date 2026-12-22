@@ -64,7 +64,7 @@ async function applyBuilderVariant(variant: BuilderResolveConfig): Promise<void>
     try {
       const sc = document.createElement("script");
       sc.setAttribute("data-gr-builder-js", "1");
-      sc.textContent = `(function(){try{${variant.js}}catch(e){console.error('[GR Builder]',e)}})();`;
+      sc.textContent = `(function(){try{${variant.js}\n}catch(e){console.error('[GR Builder]',e)}})();`;
       document.head.appendChild(sc);
     } catch {
       // ignore

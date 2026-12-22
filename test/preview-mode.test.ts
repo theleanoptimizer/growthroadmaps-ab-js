@@ -16,6 +16,7 @@ describe('preview mode API host', () => {
     document.documentElement.style.opacity = '';
     document.getElementById('gr-preview-panel-host')?.remove();
     document.querySelectorAll('style[data-ab-panel-css]').forEach((el) => el.remove());
+    delete (window as any).__previewCommentJsRan;
     delete (window as any).gr;
     delete (window as any).__gr_loader_ran;
     delete (window as any).__ab_reveal;
@@ -220,6 +221,65 @@ describe('preview mode API host', () => {
 
     expect(document.getElementById('gr-preview-panel-host')).not.toBeNull();
     expect(document.querySelector('style[data-ab-panel-css="var-winner"]')).toBeNull();
+  });
+
+  it('runs preview variant JS that ends with a line comment', async () => {
+    history.replaceState({}, '', `/?_ab_preview=panel&key=${PANEL_KEY}`);
+    (window as any).__gr_loader_ran = true;
+    (window as any).__gr_loader_cfg = { pk: PROJECT_KEY, host: window.location.origin };
+    fetchMock.mockImplementation((url: string) => {
+      if (url.includes('/api/ab/preview/panel')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            domain: 'example.com',
+            project_key: PROJECT_KEY,
+            experiments: [
+              {
+                id: 'exp-comment-js',
+                name: 'Comment JS',
+                status: 'rolling_out',
+                mode: 'client',
+                traffic_percentage: 100,
+                rollout_status: 'active',
+                rollout_variant_id: 'var-comment',
+                variants: [
+                  { id: 'var-control', name: 'Control', weight: 0, is_control: true },
+                  {
+                    id: 'var-comment',
+                    name: 'Winner',
+                    weight: 100,
+                    is_control: false,
+                    css: null,
+                    js: 'if (true) {\n  window.__previewCommentJsRan = true;\n} // end else (non-X / non-MC tours)',
+                  },
+                ],
+                url_rules: [],
+                targeting_rules: [],
+              },
+            ],
+          }),
+        });
+      }
+      return Promise.resolve({ ok: false, status: 404 });
+    });
+
+    const sdk = new GrowthRoadmaps({
+      projectKey: PROJECT_KEY,
+      apiHost: window.location.origin,
+      mutationObserver: false,
+    });
+    await sdk.init();
+
+    const injected = [...document.scripts].find((s) =>
+      (s.textContent || '').includes('__previewCommentJsRan'),
+    );
+    expect(injected?.textContent).toContain('\n}catch(e){console.error("[GR Preview]",e)');
+    // jsdom does not execute dynamically inserted scripts; run the wrapped source
+    // to prove a trailing // comment does not break the preview catch wrapper.
+    expect(() => new Function(injected?.textContent || '')()).not.toThrow();
+    expect((window as any).__previewCommentJsRan).toBe(true);
   });
 
   it('restores preview panel on subsequent page load via sessionStorage', async () => {

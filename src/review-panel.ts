@@ -67,7 +67,7 @@ async function applyReviewVariant(variant: ReviewVariant): Promise<void> {
     if (variant.js) {
       try {
         const sc = document.createElement('script');
-        sc.textContent = `(function(){try{${variant.js}}catch(e){console.error('[GR Review]',e)}})();`;
+        sc.textContent = `(function(){try{${variant.js}\n}catch(e){console.error('[GR Review]',e)}})();`;
         document.head.appendChild(sc);
       } catch {
         // ignore
