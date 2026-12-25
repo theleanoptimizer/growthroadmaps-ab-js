@@ -140,7 +140,11 @@ export class SessionTracker {
   }
 
   #canTrack(): boolean {
-    return this.#consent() && this.#enabled();
+    if (!this.#consent() || !this.#enabled()) return false;
+    try {
+      if (typeof window !== 'undefined' && /\/web-pixels@/i.test(window.location?.pathname || '')) return false;
+    } catch { /* ignore */ }
+    return true;
   }
 
   #baseMeta(pageUrl: string): Record<string, unknown> {

@@ -1148,9 +1148,12 @@ export class GrowthRoadmaps {
         } catch (err) { this.#dbg('Goals chunk load failed:', err); }
       }
       if (!this.#pv && this.#c.heatmaps && this.#p?.heatmaps_enabled !== false) {
-        const trackingHostnameOk = isCurrentHostnameAuthorized(this.#p);
-        if (!trackingHostnameOk) {
-          this.#dbg('Behavioral tracking disabled: hostname not authorized for project domain');
+        const sandboxPage = /\/web-pixels@/i.test(location.pathname);
+        const trackingHostnameOk = isCurrentHostnameAuthorized(this.#p) && !sandboxPage;
+        if (sandboxPage) {
+          this.#dbg('Behavioral tracking disabled: Shopify web pixel sandbox URL');
+        } else if (!trackingHostnameOk) {
+          this.#dbg('Behavioral tracking disabled: hostname not authorized');
         }
         const hasAllPages = this.#p?.heatmap_all_pages_enabled === true;
         const hasAllForms = this.#p?.form_analytics_all_forms_enabled === true;
@@ -1213,6 +1216,7 @@ export class GrowthRoadmaps {
   getProject(): ProjectInfo | null { return this.#p; }
 
   #pushEvent(e: ABEvent): void {
+    if (e.type === 'exposure' && /\/web-pixels@/i.test(location.pathname)) return;
     const meta = (e.metadata || {}) as Record<string, unknown>;
     e.metadata = { ...this.#identityMeta(), ...meta };
     if (this.#consent) {
